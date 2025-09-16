@@ -1,0 +1,44 @@
+---
+ - name: deployment of nginx server
+   hosts: localhost
+   become: yes
+   vars:
+    web_pkg: nginx
+    web_service: nginx
+    web_default_file: /usr/share/nginx/html/
+    web_conf_file: /etc/nginx/conf.d/custom.conf
+
+    tasks:
+      - name: Install nginx
+        ansible.builtin.dnf:
+         name: "{{web_pkg}}"
+         state: present
+      
+      - name: Start and enable nginx
+        ansible.builtin.systemd-service:
+         name: "{{web_service}}"
+         state: staretd
+         enabled: true
+
+      - name: edit nginx configuration file
+        ansible.builtin.blockfile:
+         path: "{{web_conf_file}}"
+         create: yes
+         block: |
+           server {
+             listen: 80
+             root: "{{web_default_file}}"
+             index: index.html
+           }      
+        notify: restart nginx 
+
+      - name: deploy nginx page on webserver
+        ansible.builtin.copy:
+         dest: "{{web_default_file}}/index.html"
+         content: "<h1>Welcome to Ansible server</h1>" 
+
+    handlers: 
+      - name: restart nginx
+        ansible.builtin.systemd-service:     
+         name: "{{web_service}}"
+         state: restarted
